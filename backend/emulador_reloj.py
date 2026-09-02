@@ -2,9 +2,16 @@ import tkinter as tk
 from tkinter import messagebox
 import requests
 from datetime import datetime
+import os
 
-# Cambiar la IP si se va a probar desde otra máquina de la red (ej. 192.168.100.238)
-API_BASE_URL = "http://127.0.0.1:8000/api/reloj"
+API_BASE_URL = os.getenv("RELOJ_API_BASE_URL", "http://127.0.0.1:8000/api/reloj")
+API_TOKEN = os.getenv("RELOJ_API_TOKEN")
+
+def reloj_headers():
+    if not API_TOKEN:
+        return {}
+
+    return {"X-Reloj-Token": API_TOKEN}
 
 def marcar_asistencia():
     dni = entry_dni.get().strip()
@@ -14,7 +21,7 @@ def marcar_asistencia():
     
     try:
         # Enviar petición POST al API en Laravel
-        response = requests.post(f"{API_BASE_URL}/marcar", json={"dni": dni})
+        response = requests.post(f"{API_BASE_URL}/marcar", json={"dni": dni}, headers=reloj_headers())
         data = response.json()
         
         if response.status_code == 200 and data.get('success'):
@@ -41,7 +48,7 @@ def generar_historial():
     root.update()
     
     try:
-        response = requests.post(f"{API_BASE_URL}/generar-historial")
+        response = requests.post(f"{API_BASE_URL}/generar-historial", headers=reloj_headers())
         data = response.json()
         
         if response.status_code == 200 and data.get('success'):

@@ -2,11 +2,11 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
-use Spatie\Permission\Models\Role;
-use Spatie\Permission\Models\Permission;
 use App\Models\User;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\App;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 class RolePermissionSeeder extends Seeder
 {
@@ -21,37 +21,37 @@ class RolePermissionSeeder extends Seeder
             'crear sedes',
             'editar sedes',
             'eliminar sedes',
-            
+
             'ver areas',
             'crear areas',
             'editar areas',
             'eliminar areas',
-            
+
             'ver tipos trabajador',
             'crear tipos trabajador',
             'editar tipos trabajador',
             'eliminar tipos trabajador',
-            
+
             'ver horarios',
             'crear horarios',
             'editar horarios',
             'eliminar horarios',
-            
+
             'ver trabajadores',
             'crear trabajadores',
             'editar trabajadores',
             'eliminar trabajadores',
-            
+
             'ver marcas',
             'crear marcas',
             'editar marcas',
             'eliminar marcas',
-            
+
             'ver maestros',
             'crear maestros',
             'editar maestros',
             'eliminar maestros',
-            
+
             'ver reportes',
             'exportar reportes',
             'exportar trabajadores',
@@ -79,15 +79,24 @@ class RolePermissionSeeder extends Seeder
         $roleSuperAdmin = Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'web']);
         $roleSuperAdmin->syncPermissions(Permission::all());
 
-        // Crear o actualizar usuario admin
-        $user = User::updateOrCreate(
-            ['email' => 'admin@empresa.com'],
-            [
-                'name' => 'Administrador',
-                'username' => 'admin',
-                'password' => bcrypt('Control360.2026!'),
-            ]
-        );
-        $user->syncRoles(['Super Admin']);
+        $adminEmail = env('ADMIN_EMAIL');
+        $adminUsername = env('ADMIN_USERNAME');
+        $adminPassword = env('ADMIN_PASSWORD');
+
+        if (App::isProduction() && (! $adminEmail || ! $adminUsername || ! $adminPassword)) {
+            throw new \RuntimeException('Define ADMIN_EMAIL, ADMIN_USERNAME y ADMIN_PASSWORD antes de ejecutar seeders en producción.');
+        }
+
+        if ($adminEmail && $adminUsername && $adminPassword) {
+            $user = User::updateOrCreate(
+                ['email' => $adminEmail],
+                [
+                    'name' => env('ADMIN_NAME', 'Administrador'),
+                    'username' => $adminUsername,
+                    'password' => bcrypt($adminPassword),
+                ]
+            );
+            $user->syncRoles(['Super Admin']);
+        }
     }
 }

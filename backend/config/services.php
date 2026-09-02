@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    'reloj' => [
+        'api_token' => env('RELOJ_API_TOKEN'),
+        'enable_historial_generator' => env('RELOJ_ENABLE_HISTORIAL_GENERATOR', false),
+    ],
+
 ];
