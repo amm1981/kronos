@@ -4,13 +4,18 @@ namespace App\Livewire;
 
 use Livewire\Component;
 use Livewire\WithPagination;
+use Livewire\WithFileUploads;
 use App\Models\Marca;
 use App\Models\Trabajador;
+use App\Exports\MarcasExport;
+use App\Exports\MarcasTemplateExport;
+use App\Imports\MarcasImport;
+use Maatwebsite\Excel\Facades\Excel;
 use Carbon\Carbon;
 
 class MarcasManager extends Component
 {
-    use WithPagination;
+    use WithPagination, WithFileUploads;
 
     public $search = '';
     public $fechaRango = '';
@@ -18,6 +23,11 @@ class MarcasManager extends Component
     
     public $marcaId, $trabajador_id, $fecha, $hora_entrada, $hora_salida, $observacion;
     public $isModalOpen = false;
+
+    // Propiedades de importación masiva
+    public $isImportModalOpen = false;
+    public $archivoExcel;
+    public $importResult = null;
 
     protected $rules = [
         'trabajador_id' => 'required|exists:trabajadors,id',
@@ -211,9 +221,75 @@ class MarcasManager extends Component
     {
         [$inicio, $fin] = $this->getRangoFechas();
         // Descargaremos el listado actual
-        return \Maatwebsite\Excel\Facades\Excel::download(
-            new \App\Exports\MarcasExport($inicio, $fin, $this->filtroEstado, $this->search), 
+        return Excel::download(
+            new MarcasExport($inicio, $fin, $this->filtroEstado, $this->search), 
             'marcas_'.date('Ymd_His').'.xlsx'
         );
+    }
+
+    public function openImportModal()
+    {
+        $this->resetImport();
+        $this->isImportModalOpen = true;
+    }
+
+    public function closeImportModal()
+    {
+        $this->isImportModalOpen = false;
+        $this->resetImport();
+    }
+
+    private function resetImport()
+    {
+        $this->archivoExcel = null;
+        $this->importResult = null;
+    }
+
+    public function downloadTemplate()
+    {
+        return Excel::download(new MarcasTemplateExport, 'plantilla_marcas.xlsx');
+    }
+
+    public function importExcel()
+    {
+        $this->validate([
+            'archivoExcel' => 'required|mimes:xlsx,xls|max:10240',
+        ], [
+            'archivoExcel.required' => 'Debe seleccionar un archivo Excel.',
+            'archivoExcel.mimes' => 'El archivo debe ser de tipo .xlsx o .xls.',
+            'archivoExcel.max' => 'El archivo no debe exceder los 10MB.',
+        ]);
+
+        try {
+            $importer = new MarcasImport();
+            Excel::import($importer, $this->archivoExcel);
+
+            if ($importer->filasExitosas > 0) {
+                $mensaje = "Se importaron exitosamente {$importer->filasExitosas} marcas.";
+                if (count($importer->errores) > 0) {
+                    $mensaje .= " Se encontraron " . count($importer->errores) . " filas con observaciones.";
+                }
+                session()->flash('message', $mensaje);
+            } else {
+                if (count($importer->errores) > 0) {
+                    session()->flash('error', "No se pudo registrar ninguna marca. Verifique los errores detallados a continuación.");
+                } else {
+                    session()->flash('error', "El archivo no contenía registros válidos para importar.");
+                }
+            }
+
+            if (count($importer->errores) > 0) {
+                $this->importResult = [
+                    'exitosas' => $importer->filasExitosas,
+                    'errores' => $importer->errores,
+                ];
+            } else {
+                $this->closeImportModal();
+            }
+
+            $this->resetPage();
+        } catch (\Exception $e) {
+            session()->flash('error', 'Ocurrió un error al procesar el archivo: ' . $e->getMessage());
+        }
     }
 }

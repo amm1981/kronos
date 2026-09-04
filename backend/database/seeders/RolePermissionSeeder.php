@@ -46,6 +46,8 @@ class RolePermissionSeeder extends Seeder
             'crear marcas',
             'editar marcas',
             'eliminar marcas',
+            'importar marcas',
+            'exportar marcas',
 
             'ver maestros',
             'crear maestros',

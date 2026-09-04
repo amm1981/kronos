@@ -41,6 +41,11 @@
                         </div>
                     </div>
                     <div class="w-full md:w-auto flex gap-2 justify-end items-end">
+                        @canany(['crear marcas', 'importar marcas'])
+                            <button wire:click="openImportModal" class="inline-flex items-center px-4 h-[42px] bg-indigo-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-indigo-700 active:bg-indigo-900 transition ease-in-out duration-150">
+                                Importar
+                            </button>
+                        @endcanany
                         @can('exportar marcas')
                             <button wire:click="exportExcel" class="inline-flex items-center px-4 h-[42px] bg-indigo-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-indigo-700 transition ease-in-out duration-150">
                                 Exportar
@@ -55,8 +60,13 @@
                 </div>
 
                 @if (session()->has('message'))
-                    <div class="mb-4 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative">
+                    <div class="mb-4 bg-green-100 dark:bg-green-900/40 border border-green-400 dark:border-green-600 text-green-700 dark:text-green-300 px-4 py-3 rounded relative">
                         <span class="block sm:inline">{{ session('message') }}</span>
+                    </div>
+                @endif
+                @if (session()->has('error'))
+                    <div class="mb-4 bg-red-100 dark:bg-red-900/40 border border-red-400 dark:border-red-600 text-red-700 dark:text-red-300 px-4 py-3 rounded relative">
+                        <span class="block sm:inline">{{ session('error') }}</span>
                     </div>
                 @endif
 
@@ -216,6 +226,103 @@
                         </button>
                         <button type="submit" class="inline-flex justify-center items-center rounded-lg border border-transparent bg-indigo-600 px-6 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all">
                             {{ $marcaId ? 'Actualizar Marca' : 'Guardar Marca' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    @endif
+
+    <!-- Modal Importar Marcas Masivamente -->
+    @if($isImportModalOpen)
+    <div class="fixed z-10 inset-0 overflow-y-auto">
+        <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+            <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" wire:click="closeImportModal"></div>
+            <span class="hidden sm:inline-block sm:align-middle sm:h-screen">&#8203;</span>
+            <div class="inline-block align-bottom bg-white dark:bg-gray-800 rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-xl sm:w-full">
+                <form wire:submit.prevent="importExcel">
+                    <div class="bg-white dark:bg-gray-800 px-6 pt-5 pb-4 sm:p-6 sm:pb-4">
+                        <div class="flex justify-between items-center mb-4 pb-3 border-b border-gray-100 dark:border-gray-700">
+                            <div>
+                                <h3 class="text-lg leading-6 font-semibold text-gray-900 dark:text-white">
+                                    Importación Masiva de Marcas
+                                </h3>
+                                <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                                    Carga registros de asistencia desde una hoja de cálculo Excel (.xlsx).
+                                </p>
+                            </div>
+                            <button type="button" wire:click="downloadTemplate" class="inline-flex items-center px-3 py-1.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-800/40 rounded-lg text-xs font-semibold border border-indigo-200 dark:border-indigo-700 transition">
+                                <svg class="w-4 h-4 mr-1.5 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                                </svg>
+                                Descargar Plantilla (.xlsx)
+                            </button>
+                        </div>
+
+                        <!-- Indicaciones de Formato -->
+                        <div class="mb-4 p-3.5 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 rounded-lg text-xs text-blue-800 dark:text-blue-300">
+                            <div class="font-semibold mb-1 flex items-center gap-1.5">
+                                <svg class="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"></path>
+                                </svg>
+                                Reglas de formato requeridas:
+                            </div>
+                            <ul class="list-disc list-inside space-y-1 ml-1 text-gray-600 dark:text-gray-300">
+                                <li><strong class="text-blue-700 dark:text-blue-300">Fecha:</strong> Debe estar normalizada en formato <code class="bg-blue-100 dark:bg-blue-900/60 px-1 py-0.5 rounded font-mono font-bold">dd/mm/yyyy</code> (ej: 04/09/2026).</li>
+                                <li><strong class="text-blue-700 dark:text-blue-300">DNI:</strong> DNI del trabajador activo (ej: 12345678).</li>
+                                <li><strong class="text-blue-700 dark:text-blue-300">Horas:</strong> Formato 24h <code class="bg-blue-100 dark:bg-blue-900/60 px-1 py-0.5 rounded font-mono font-bold">HH:mm</code> (ej: 08:00). Hora de salida es opcional.</li>
+                                <li>El sistema calculará automáticamente tardanzas, horas extras y tolerancias según el horario asignado.</li>
+                            </ul>
+                        </div>
+
+                        <!-- Selector de Archivo -->
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                Seleccionar Archivo Excel (.xlsx, .xls)
+                            </label>
+                            <input type="file" wire:model="archivoExcel" accept=".xlsx, .xls" class="block w-full text-sm text-gray-500 dark:text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 dark:file:bg-indigo-900/50 dark:file:text-indigo-300 border border-gray-300 dark:border-gray-700 dark:bg-gray-900 rounded-md cursor-pointer focus:outline-none focus:border-indigo-500">
+                            
+                            <div wire:loading wire:target="archivoExcel" class="text-xs text-indigo-600 dark:text-indigo-400 mt-2 font-medium flex items-center">
+                                <svg class="animate-spin -ml-1 mr-2 h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                                Cargando archivo en el servidor...
+                            </div>
+                            @error('archivoExcel') 
+                                <span class="text-red-500 text-xs mt-1 block">{{ $message }}</span> 
+                            @enderror
+                        </div>
+
+                        <!-- Resumen de Errores / Observaciones (si hubo) -->
+                        @if($importResult && !empty($importResult['errores']))
+                            <div class="mt-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+                                <p class="text-xs font-semibold text-red-800 dark:text-red-300 mb-1.5">
+                                    Marcas exitosas: {{ $importResult['exitosas'] }} | Filas con observaciones ({{ count($importResult['errores']) }}):
+                                </p>
+                                <ul class="text-xs text-red-700 dark:text-red-400 max-h-36 overflow-y-auto space-y-1 list-disc list-inside">
+                                    @foreach($importResult['errores'] as $errorFila)
+                                        <li>{{ $errorFila }}</li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="bg-gray-50 dark:bg-gray-700/50 px-6 py-4 border-t border-gray-100 dark:border-gray-700 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+                        <button type="button" wire:click="closeImportModal" class="inline-flex justify-center items-center rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-5 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-300 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all">
+                            Cerrar
+                        </button>
+                        <button type="submit" wire:loading.attr="disabled" wire:target="importExcel" class="inline-flex justify-center items-center rounded-lg border border-transparent bg-indigo-600 px-6 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-all">
+                            <span wire:loading.remove wire:target="importExcel">Subir e Importar</span>
+                            <span wire:loading wire:target="importExcel" class="flex items-center">
+                                <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                                Procesando importación...
+                            </span>
                         </button>
                     </div>
                 </form>
